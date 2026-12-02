@@ -1,0 +1,73 @@
+name: qwen-stack
+
+services:
+  # Inference server: owns the model files and the API on localhost:11434.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+    environment:
+      OLLAMA_CONTEXT_LENGTH: ${CONTEXT_LENGTH}
+      OLLAMA_KEEP_ALIVE: ${KEEP_ALIVE}
+      OLLAMA_KV_CACHE_TYPE: q8_0
+      OLLAMA_FLASH_ATTENTION: "1"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # The model: on start it pulls $MODEL into the server and loads it, on stop
+  # it unloads it. Chat with it: docker exec -it qwen3-coder chat
+  qwen3-coder:
+    image: ollama/ollama:latest
+    container_name: qwen3-coder
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      MODEL: ${MODEL}
+    volumes:
+      - ./model/entrypoint.sh:/entrypoint.sh:ro
+      - ./model/chat:/usr/local/bin/chat:ro
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      # The first start downloads the model, which can take a long time.
+      start_period: 3h
+      start_interval: 5s
+    stop_grace_period: 20s
+
+  # Qwen Code agent. Not started by `docker compose up`; run it per project
+  # with the ./qwen wrapper, which mounts the current directory.
+  qwen-code:
+    image: ghcr.io/qwenlm/qwen-code:${QWEN_CODE_VERSION}
+    profiles: [agent]
+    depends_on:
+      qwen3-coder:
+        condition: service_healthy
+    # The image's "node" user; same uid as the host user, so files the agent
+    # writes into a mounted project stay owned by you.
+    user: "1000:1000"
+    environment:
+      HOME: /home/node
+      MODEL: ${MODEL}
+      CONTEXT_LENGTH: ${CONTEXT_LENGTH}
+      OLLAMA_API_KEY: ollama # placeholder, Ollama needs no key
+    volumes:
+      - ./agent/entrypoint.sh:/entrypoint.sh:ro
+      - ./agent/home:/home/node/.qwen
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    stdin_open: true
+    tty: true
+
+volumes:
+  ollama:

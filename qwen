@@ -1,0 +1,8 @@
+#!/bin/sh
+# Starts the Qwen Code agent container on the current directory.
+# Usage: cd <project> && ~/Projects/ollama-qwen3-coder/qwen [qwen options]
+project=$PWD
+# Compose resolves COMPOSE_FILE from .env against the working directory.
+cd "$(dirname "$(readlink -f "$0")")" || exit
+exec docker compose run --rm \
+  --volume "$project:$project" --workdir "$project" qwen-code "$@"

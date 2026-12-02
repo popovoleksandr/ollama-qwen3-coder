@@ -1,0 +1,11 @@
+# Gives the Ollama server the NVIDIA GPU. Needs nvidia-container-toolkit on
+# the host; enabled through COMPOSE_FILE in .env.
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

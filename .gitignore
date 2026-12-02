@@ -1,0 +1,6 @@
+# Qwen Code's own state (~/.qwen in the agent container): chat logs with the
+# contents of every project it worked on, memories, file history, usage records.
+# The folder itself stays in git: if it is missing, Docker creates it as root
+# and the agent, which runs as uid 1000, cannot write to it.
+/agent/home/*
+!/agent/home/.gitkeep

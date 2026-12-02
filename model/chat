@@ -1,0 +1,3 @@
+#!/bin/sh
+# Interactive chat with the model: docker exec -it qwen3-coder chat
+exec ollama run "$MODEL" "$@"
